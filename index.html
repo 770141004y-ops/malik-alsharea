@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#13201e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="ملك الشارع" />
+  <title>ملك الشارع • شارع حدة - صنعاء</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #101716; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; color: #fff; }
+    canvas#game { display: block; width: 100vw; height: 100vh; }
+
+    #start-screen {
+      position: fixed; inset: 0; z-index: 50;
+      background: radial-gradient(circle at top, #1f3a35 0%, #0d1615 75%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; text-align: center;
+    }
+    #start-screen h1 { font-size: clamp(28px, 6vw, 48px); margin: 0 0 8px; color: #f6c453; text-shadow: 0 4px 18px rgba(0,0,0,.5); }
+    #start-screen p { margin: 0 0 22px; color: #c7dad6; max-width: 460px; line-height: 1.6; }
+    .quality-box { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-bottom: 22px; }
+    .q-btn {
+      background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.18); color: #fff;
+      padding: 10px 18px; border-radius: 12px; cursor: pointer; font-size: 14px; font-weight: 600;
+    }
+    .q-btn.active { border-color: #f6c453; background: rgba(246,196,83,.2); color: #f6c453; }
+    #play-btn {
+      background: linear-gradient(135deg, #f6c453, #d98c1f); color: #16120a; border: none;
+      padding: 14px 44px; font-size: 20px; font-weight: 800; border-radius: 14px; cursor: pointer;
+      box-shadow: 0 8px 24px rgba(246,196,83,.35);
+    }
+
+    #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; display: none; }
+    .top-bar {
+      position: absolute; top: 10px; right: 10px; left: 10px;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    }
+    .stats {
+      background: rgba(12, 20, 19, .8); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 8px 12px;
+      display: flex; flex-direction: column; gap: 3px; min-width: 148px;
+    }
+    .money { font-size: 17px; font-weight: 800; color: #4ade80; }
+    .sub-stat { font-size: 11px; color: #cbd5e1; }
+
+    .center-pills { display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: auto; }
+    .area-badge {
+      background: rgba(12, 20, 19, .8); border: 1px solid rgba(246,196,83,.4);
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #f6c453; white-space: nowrap;
+    }
+    .radio-bar {
+      display: flex; align-items: center; gap: 6px;
+      background: rgba(12, 20, 19, .82); border: 1px solid rgba(255,255,255,.16);
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .radio-dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; }
+    .radio-dot.live { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+
+    #minimap-wrap {
+      flex-shrink: 0; width: 118px; height: 118px; border-radius: 50%; overflow: hidden;
+      border: 3px solid rgba(246,196,83,.85); background: rgba(10,16,15,.92);
+      box-shadow: 0 4px 16px rgba(0,0,0,.5);
+    }
+    #minimap { width: 100%; height: 100%; display: block; }
+
+    #interact-prompt {
+      position: absolute; bottom: 132px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 22, .92); border: 2px solid #f6c453; border-radius: 14px;
+      padding: 10px 18px; display: none; pointer-events: auto; cursor: pointer;
+      text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,.5);
+    }
+    #interact-prompt strong { display: block; color: #f6c453; font-size: 15px; }
+    #interact-prompt span { font-size: 12px; color: #e2e8f0; }
+
+    #speedometer {
+      position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: rgba(12,20,19,.82); border: 1px solid rgba(255,255,255,.15);
+      padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; color: #f8fafc; white-space: nowrap;
+    }
+
+    .touch-controls { position: absolute; inset: 0; pointer-events: none; }
+    .ctrl-group { position: absolute; bottom: 18px; display: flex; gap: 10px; pointer-events: auto; }
+    .ctrl-left { left: 14px; }
+    .ctrl-right { right: 14px; align-items: flex-end; }
+    .t-btn {
+      width: 58px; height: 58px; border-radius: 16px; border: 2px solid rgba(255,255,255,.25);
+      background: rgba(15,23,22,.72); color: #fff; font-size: 22px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .t-btn:active, .t-btn.pressed { background: rgba(246,196,83,.38); border-color: #f6c453; transform: scale(.95); }
+    .t-btn.gas { height: 76px; background: rgba(34,197,94,.28); border-color: #4ade80; }
+    .t-btn.brake { height: 58px; background: rgba(239,68,68,.28); border-color: #f87171; }
+    .action-stack { position: absolute; bottom: 108px; right: 14px; display: flex; flex-direction: column; gap: 7px; pointer-events: auto; }
+    .mini-btn {
+      padding: 8px 11px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25);
+      background: rgba(15,23,22,.84); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+
+    #shop-modal {
+      position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.65);
+      display: none; align-items: center; justify-content: center; padding: 16px; pointer-events: auto;
+    }
+    .modal-card {
+      background: #13201e; border: 2px solid #f6c453; border-radius: 18px;
+      width: 100%; max-width: 390px; padding: 18px; box-shadow: 0 12px 40px rgba(0,0,0,.6);
+    }
+    .modal-card h2 { margin: 0 0 4px; color: #f6c453; font-size: 20px; }
+    .modal-card .cat { font-size: 13px; color: #94a3b8; margin-bottom: 14px; }
+    .modal-row {
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(255,255,255,.06); padding: 10px 12px; border-radius: 12px; margin-bottom: 10px;
+    }
+    .m-btn { border: none; border-radius: 10px; padding: 9px 14px; font-weight: 700; cursor: pointer; font-size: 13px; }
+    .m-btn.buy { background: #4ade80; color: #052e16; }
+    .m-btn.sell { background: #38bdf8; color: #082f49; }
+    .m-btn.own { background: #f6c453; color: #1c1304; width: 100%; padding: 12px; font-size: 15px; margin-top: 4px; }
+    .m-btn.close { background: rgba(255,255,255,.12); color: #fff; width: 100%; margin-top: 8px; }
+    #toast {
+      position: fixed; top: 96px; left: 50%; transform: translateX(-50%); z-index: 60;
+      background: #16a34a; color: #fff; padding: 9px 16px; border-radius: 12px;
+      font-weight: 700; font-size: 13px; display: none; box-shadow: 0 6px 20px rgba(0,0,0,.4);
+    }
+
+    @media (max-width: 600px) {
+      #minimap-wrap { width: 84px; height: 84px; }
+      .stats { min-width: 125px; padding: 6px 9px; }
+      .money { font-size: 15px; }
+      .area-badge { font-size: 10px; padding: 4px 8px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="start-screen">
+    <h1>ملك الشارع</h1>
+    <p>عالم مفتوح على خريطة <strong>شارع حدة – جولة الرويشان (صنعاء)</strong> الحقيقية 100%. تجوّل، تاجر بين المحلات الحقيقية، واشترِ إمبراطوريتك.</p>
+    <div class="quality-box">
+      <button class="q-btn" data-q="low">خفيف (جوالات قديمة)</button>
+      <button class="q-btn active" data-q="medium">متوسط (موصى به)</button>
+      <button class="q-btn" data-q="high">عالٍ (كمبيوتر)</button>
+    </div>
+    <button id="play-btn">ابدأ اللعب</button>
+    <p style="font-size:12px; margin-top:14px; opacity:.75;">كمبيوتر: WASD حركة • E ركوب/تفاعل • H بوري • N راديو • T نهار/ليل • V كاميرا</p>
+  </div>
+
+  <div id="hud">
+    <div class="top-bar">
+      <div class="stats">
+        <div class="money" id="ui-money">50,000 ريال</div>
+        <div class="sub-stat" id="ui-rank">الرتبة: مبتدئ | محلاتك: 0</div>
+        <div class="sub-stat" id="ui-cargo">البضاعة معك: 0 كرتون</div>
+      </div>
+      <div class="center-pills">
+        <div class="area-badge" id="ui-area">شارع حدة • جولة الرويشان</div>
+        <div class="radio-bar" id="btn-radio" title="تغيير محطة الراديو (N)">
+          <span class="radio-dot" id="radio-dot"></span>
+          <span id="radio-label">📻 راديو: إيقاف</span>
+        </div>
+      </div>
+      <div id="minimap-wrap"><canvas id="minimap" width="128" height="128"></canvas></div>
+    </div>
+
+    <div id="interact-prompt">
+      <strong id="prompt-title">اسم المحل</strong>
+      <span>اضغط E أو المس هنا للدخول والتجارة</span>
+    </div>
+
+    <div id="speedometer">سيارة • 0 كم/س</div>
+
+    <div class="action-stack">
+      <button class="mini-btn" id="btn-time">☀️ نهار (T)</button>
+      <button class="mini-btn" id="btn-horn">📯 بوري (H)</button>
+      <button class="mini-btn" id="btn-car">🚗 ركوب / نزول (E)</button>
+      <button class="mini-btn" id="btn-cam">🎥 المنظور (V)</button>
+    </div>
+
+    <div class="touch-controls">
+      <div class="ctrl-group ctrl-left">
+        <button class="t-btn" id="btn-left">◀</button>
+        <button class="t-btn" id="btn-right">▶</button>
+      </div>
+      <div class="ctrl-group ctrl-right">
+        <button class="t-btn brake" id="btn-down">▼</button>
+        <button class="t-btn gas" id="btn-up">▲</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="shop-modal">
+    <div class="modal-card">
+      <h2 id="m-name">اسم المحل</h2>
+      <div class="cat" id="m-cat">التصنيف</div>
+      <div class="modal-row">
+        <div>
+          <div style="font-weight:700;">شراء بضاعة</div>
+          <div style="font-size:12px; color:#94a3b8;" id="m-buy-price">5,000 ريال / كرتون</div>
+        </div>
+        <button class="m-btn buy" id="m-buy-btn">شراء +1</button>
+      </div>
+      <div class="modal-row">
+        <div>
+          <div style="font-weight:700;">بيع بضاعة معك</div>
+          <div style="font-size:12px; color:#94a3b8;" id="m-sell-price">7,500 ريال / كرتون</div>
+        </div>
+        <button class="m-btn sell" id="m-sell-btn">بيع الكل</button>
+      </div>
+      <button class="m-btn own" id="m-own-btn">شراء المحل ليصبح ملكك</button>
+      <button class="m-btn close" id="m-close-btn">إغلاق</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <script type="module" src="/main.js"></script>
+</body>
+</html>
